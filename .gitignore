@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+# 註記資料不進 repo
+annotations.json
+annotations.lock
+backups/
+settings.json
+instance.json
+inbox/
