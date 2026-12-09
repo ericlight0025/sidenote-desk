@@ -139,6 +139,7 @@ python run.py --data-dir D:\公司允許的資料夾\旁註
 ## 檔案結構
 
 ```
+LICENSE                    MIT 授權
 run.py                     啟動程式（參數：路徑、--line、--select、--data-dir、--new-window）
 npp_command.py             印出 Notepad++「執行」命令
 doc_annotator/
@@ -194,3 +195,7 @@ python -m unittest discover -s tests -t . -v
 21. **標籤管理**：把一個標籤改名成另一個已存在的標籤，應詢問是否合併，合併後「全部註記」只剩一個。點圓點換顏色，卡片上的標籤跟著變色。
 22. **待重新定位總覽**：改寫某則註記所在的那句（只改一兩個字），重新載入後打開「⋯ → 待重新定位總覽」，應看到建議位置在改寫後的那句，按 Enter 綁定後該則從清單消失。
 23. **快捷鍵**：依上表逐一試按，特別是 F3／Shift+F3 會在卡片之間跳、F5 重新載入、Ctrl+Enter 切換已解決。
+
+## 授權
+
+本專案採用 [MIT 授權](LICENSE)。
