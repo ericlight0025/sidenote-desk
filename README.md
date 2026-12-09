@@ -1,5 +1,16 @@
 # 本機文件旁註 v0.1
 
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Tkinter](https://img.shields.io/badge/GUI-Tkinter-1f6feb)
+![標準函式庫](https://img.shields.io/badge/%E5%A5%97%E4%BB%B6-%E5%8F%AA%E7%94%A8%E6%A8%99%E6%BA%96%E5%87%BD%E5%BC%8F%E5%BA%AB-success)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
+![離線](https://img.shields.io/badge/%E7%B6%B2%E8%B7%AF-%E5%AE%8C%E5%85%A8%E9%9B%A2%E7%B7%9A-lightgrey)
+![OOXML](https://img.shields.io/badge/Office-docx%20%7C%20xlsx%EF%BC%88zipfile%20%2B%20XML%EF%BC%89-217346)
+![unittest](https://img.shields.io/badge/%E6%B8%AC%E8%A9%A6-unittest%20126%20%E5%80%8B-brightgreen)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+
+**技術標籤：** `Python 3.11+` `Tkinter` `標準函式庫（無 pip 依賴）` `zipfile` `xml.etree（iterparse）` `JSON 原子寫入` `difflib` `unittest` `Windows 10/11` `離線` `Notepad++ 串接` `MIT`
+
 > 版本 v0.1（第一個公開版本）。Windows GUI 尚未在實機驗證，請依文末「Windows 手動驗收步驟」測試。
 
 ## 解決什麼痛點
