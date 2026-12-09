@@ -7,6 +7,24 @@
 - 環境：Windows 10／11、Python 3.11 以上（含 Tkinter）。只用標準函式庫：不需 pip install、不需管理員權限、不依賴 Office、不連網。
 - 支援格式：`.docx`、`.xlsx`、`.java`、`.txt`、`.sql`
 
+## 畫面展示
+
+> 以下是在 Linux 上實際執行的截圖。Windows 會使用微軟正黑體，字型會不太一樣。
+
+| 主畫面（淺色） | 主畫面（深色） |
+|---|---|
+| ![主畫面淺色](docs/screenshots/main-light.png) | ![主畫面深色](docs/screenshots/main-dark.png) |
+| 新增註解 | Excel |
+| ![新增註解](docs/screenshots/add-note.png) | ![Excel](docs/screenshots/excel.png) |
+| 全部註記：模糊搜尋 | 全部註記：類別篩選 |
+| ![模糊搜尋](docs/screenshots/all-notes-search.png) | ![類別篩選](docs/screenshots/all-notes-category.png) |
+| 待重新定位總覽 | 檔案搬家後重新連結 |
+| ![待重新定位](docs/screenshots/relocate.png) | ![重新連結](docs/screenshots/relink.png) |
+| 標籤管理 | 備份與還原 |
+| ![標籤管理](docs/screenshots/tags.png) | ![備份與還原](docs/screenshots/backup.png) |
+| 匯出 | 鍵盤快捷鍵 |
+| ![匯出](docs/screenshots/export.png) | ![快捷鍵](docs/screenshots/shortcuts.png) |
+
 ## 啟動
 
 在本資料夾開啟「命令提示字元」或 PowerShell：
@@ -140,6 +158,7 @@ python run.py --data-dir D:\公司允許的資料夾\旁註
 
 ```
 LICENSE                    MIT 授權
+docs/screenshots/          畫面截圖（README 畫面展示用）
 run.py                     啟動程式（參數：路徑、--line、--select、--data-dir、--new-window）
 npp_command.py             印出 Notepad++「執行」命令
 doc_annotator/
