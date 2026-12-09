@@ -1,6 +1,31 @@
 # 本機文件旁註 v0.1
 
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Tkinter](https://img.shields.io/badge/GUI-Tkinter-1f6feb)
+![標準函式庫](https://img.shields.io/badge/%E5%A5%97%E4%BB%B6-%E5%8F%AA%E7%94%A8%E6%A8%99%E6%BA%96%E5%87%BD%E5%BC%8F%E5%BA%AB-success)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
+![離線](https://img.shields.io/badge/%E7%B6%B2%E8%B7%AF-%E5%AE%8C%E5%85%A8%E9%9B%A2%E7%B7%9A-lightgrey)
+![OOXML](https://img.shields.io/badge/Office-docx%20%7C%20xlsx%EF%BC%88zipfile%20%2B%20XML%EF%BC%89-217346)
+![unittest](https://img.shields.io/badge/%E6%B8%AC%E8%A9%A6-unittest%20126%20%E5%80%8B-brightgreen)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+
+**技術標籤：** `Python 3.11+` `Tkinter` `標準函式庫（無 pip 依賴）` `zipfile` `xml.etree（iterparse）` `JSON 原子寫入` `difflib` `unittest` `Windows 10/11` `離線` `Notepad++ 串接` `MIT`
+
 > 版本 v0.1（第一個公開版本）。Windows GUI 尚未在實機驗證，請依文末「Windows 手動驗收步驟」測試。
+
+## 解決什麼痛點
+
+讀規格、看報表、review 程式時，想在旁邊記一句「這裡要確認」，常常遇到這些問題：
+
+| 痛點 | 本工具怎麼解 |
+|---|---|
+| **不能改原檔**：公司文件、別人的程式、正式報表，加註解就等於改檔，還會弄髒版本紀錄 | 原檔一律唯讀，註記另存在本機 JSON，原檔雜湊值不變 |
+| **文件一改，筆記就對不上**：Word 加了一段、Excel 插了一列、程式多了幾行，記下的「第 5 行」就錯了 | 依原文與前後文自動重新定位，顯示「目前第 8 行（原第 5 行）」；找不到時標示「待重新定位」，不會亂貼到別處 |
+| **筆記散落各處**：Word 註解、Excel 批註、程式碼 TODO、便條紙各一套，事後找不回來 | Word、Excel、Java、TXT、SQL 的註記都在同一個地方，可用標籤、類別、模糊搜尋（打錯字也找得到）跨檔案查 |
+| **找到筆記卻找不回原文位置** | 「全部註記」雙擊就開檔並跳到那一段；也能複製「路徑:行號」貼到 Notepad++ |
+| **公司電腦限制多**：不能裝軟體、不能連外網、不能用雲端筆記、沒有 Office | 只要 Python 3.11 標準函式庫，不需 pip、不需管理員權限、不依賴 Office、完全不連網 |
+| **怕筆記檔壞掉或誤刪** | 原子寫入、讀取失敗時停止寫入保護原資料，加上自動備份與一鍵還原 |
+| **檔案搬家或改名後，舊筆記就失聯** | 「檔案搬家後重新連結」把整個資料夾的註記一次搬到新路徑 |
 
 開啟本機文件，反白一段正文或選取 Excel 儲存格，跳出小視窗寫旁註。**原檔一律不改**，旁註另存成 JSON。文件改版、重開後，即使找不到原句，舊留言與原文摘錄仍看得到。
 
