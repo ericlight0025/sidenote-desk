@@ -103,7 +103,9 @@ class GuiTests(TempDirCase):
             ask.assert_called_once()
         self.assertIsNotNone(self.app.popup)
         with mock.patch.object(self.gui.messagebox, "askyesno", return_value=True):
-            popup.event_generate("<Escape>")
+            popup.comment.focus_force()  # 按鍵事件只送給有焦點的視窗；CI 的 Windows 桌面不會自動給焦點
+            self.pump()
+            popup.comment.event_generate("<Escape>")
             self.pump()
         self.assertIsNone(self.app.popup)
         self.assertEqual(self.app.service.views(), [])
