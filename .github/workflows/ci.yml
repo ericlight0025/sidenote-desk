@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # README 寫的最低版本
+      - name: Install a virtual display   # 沒有顯示器時，畫面測試會自動略過
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Test
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python -m unittest discover -s tests -t . -v
+      - name: Test
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -t . -v

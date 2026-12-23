@@ -36,8 +36,16 @@ STATUS_OPEN = "open"
 STATUS_RESOLVED = "resolved"
 
 
+# 讀取註記檔時可能遇到的錯誤；RecursionError 是巢狀過深的 JSON
+READ_ERRORS = (OSError, ValueError, TypeError, RecursionError)
+
+
 class StoreError(Exception):
     """註記檔讀寫失敗。訊息為給使用者看的繁中說明。"""
+
+
+class ConflictError(StoreError):
+    """另一個視窗剛改過或刪掉同一則註記，這次沒有寫入任何東西。"""
 
 
 def default_data_dir() -> str:
@@ -145,6 +153,24 @@ class Annotation:
                    original_anchor=copy.deepcopy(anchor), anchor=copy.deepcopy(anchor),
                    bound_at=ts, doc_path=doc_path, tags=list(tags or []))
 
+    @staticmethod
+    def check(d) -> None:
+        """檢查註記檔裡的一則註記；結構不對就丟 ValueError，不要等到顯示時才出錯。"""
+        if not isinstance(d, dict):
+            raise ValueError("註記不是物件")
+        for name in ("id", "doc_key", "comment", "status", "created_at", "updated_at", "original_excerpt", "bound_at"):
+            if not isinstance(d.get(name), str):
+                raise ValueError(f"註記的 {name} 欄位格式錯誤")
+        for name in ("original_anchor", "anchor"):
+            if not isinstance(d.get(name), dict):
+                raise ValueError(f"註記的 {name} 欄位格式錯誤")
+        for name, kind in (("tags", str), ("rebind_history", dict)):
+            values = d.get(name, [])
+            if not isinstance(values, list) or not all(isinstance(v, kind) for v in values):
+                raise ValueError(f"註記的 {name} 欄位格式錯誤")
+        if not isinstance(d.get("doc_path", ""), str):
+            raise ValueError("註記的 doc_path 欄位格式錯誤")
+
     @classmethod
     def from_dict(cls, d: dict) -> "Annotation":
         known = {f for f in cls.__dataclass_fields__}
@@ -177,7 +203,7 @@ class AnnotationStore:
             with open(self.path, "r", encoding="utf-8") as fh:
                 data = json.load(fh)
             data = self._validate(data)
-        except (OSError, ValueError, TypeError) as exc:
+        except READ_ERRORS as exc:
             self.load_error = (f"註記檔讀取失敗，已停止寫入以保護既有資料。\n檔案：{self.path}\n原因：{exc}\n"
                                "請先備份並修復此檔案後再重新啟動，或從「備份與還原」還原較早的備份。")
             raise StoreError(self.load_error)
@@ -190,9 +216,12 @@ class AnnotationStore:
         if data.get("version", 0) > SCHEMA_VERSION:
             raise ValueError(f"註記檔版本 {data.get('version')} 比本程式新")
         for key, entry in data["documents"].items():
-            for a in entry.get("annotations", []):
-                Annotation.from_dict(a)  # 驗證欄位
-        if not isinstance(data.get("tag_colors", {}), dict):
+            if not isinstance(entry, dict) or not isinstance(entry.setdefault("annotations", []), list):
+                raise ValueError(f"文件資料格式錯誤：{key}")
+            for note in entry["annotations"]:
+                Annotation.check(note)
+        colors = data.get("tag_colors", {})
+        if not isinstance(colors, dict) or not all(isinstance(c, str) for c in colors.values()):
             raise ValueError("tag_colors 欄位格式錯誤")
         return data
 
@@ -264,6 +293,8 @@ class AnnotationStore:
             self._data = self._read_disk()
             mutate()
             self.save()
+        except ConflictError:
+            raise  # 還沒改任何東西；留下剛重讀的最新內容，使用者重新編輯時才看得到
         except BaseException:
             self._data = backup
             raise
@@ -306,28 +337,36 @@ class AnnotationStore:
         ann.tags = normalize_tags(ann.tags, self.all_tags())
         self._commit(lambda: self._doc_entry(ann.doc_key, create=True)["annotations"].append(ann.to_dict()))
 
-    def _replace(self, ann: Annotation) -> None:
+    def _update(self, doc_key: str, ann_id: str, change) -> Annotation:
+        """change 只改剛從磁碟重讀的那一則裡、這次要動的欄位。
+        不可以把記憶體裡的整則寫回去：另一個視窗剛改的欄位會被舊資料蓋掉。"""
         def mutate():
-            entry = self._doc_entry(ann.doc_key)
-            if entry is None:
-                raise StoreError("找不到要更新的註記（可能已在其他視窗刪除）。")
-            items = entry["annotations"]
-            for i, a in enumerate(items):
-                if a["id"] == ann.id:
-                    items[i] = ann.to_dict()
-                    return
-            raise StoreError("找不到要更新的註記。")
+            entry = self._doc_entry(doc_key) or {"annotations": []}
+            note = next((a for a in entry["annotations"] if a["id"] == ann_id), None)
+            if note is None:
+                raise ConflictError("找不到這則註記，可能已在另一個視窗刪除。")
+            change(note)
+            note["updated_at"] = now_iso()
         self._commit(mutate)
+        return self._require(doc_key, ann_id)
 
-    def update_comment(self, doc_key: str, ann_id: str, comment: str, tags: list | None = None) -> Annotation:
-        """改留言（與標籤）；不動定位資料。tags 為 None 表示標籤不變。"""
-        ann = self._require(doc_key, ann_id)
-        ann.comment = comment
-        if tags is not None:
-            ann.tags = normalize_tags(tags, self.all_tags())
-        ann.updated_at = now_iso()
-        self._replace(ann)
-        return ann
+    def update_comment(self, doc_key: str, ann_id: str, comment: str, tags: list | None = None,
+                       seen: Annotation | None = None) -> Annotation:
+        """改留言（與標籤）；不動定位資料。tags 為 None 表示標籤不變。
+        seen 是使用者開始編輯時看到的那一則；同一個欄位已被另一個視窗改掉時不覆蓋，丟 ConflictError。"""
+        seen = seen or self._require(doc_key, ann_id)
+
+        def change(note):
+            new = {"comment": comment}
+            if tags is not None:
+                new["tags"] = normalize_tags(tags, self.all_tags())
+            old = {"comment": seen.comment, "tags": seen.tags}
+            new = {name: value for name, value in new.items() if value != old[name]}  # 沒改的欄位不寫
+            if any(note.get(name, []) not in (old[name], value) for name, value in new.items()):
+                raise ConflictError("另一個視窗剛改過這則註記，這次沒有儲存，以免蓋掉它。\n"
+                                    "請先複製你打的內容，按取消後重新編輯，就會看到最新內容。")
+            note.update(new)
+        return self._update(doc_key, ann_id, change)
 
     # ------------------------------------------------------------ 跨文件查詢（標籤）
     def all_annotations(self) -> list[Annotation]:
@@ -370,22 +409,17 @@ class AnnotationStore:
     def set_status(self, doc_key: str, ann_id: str, status: str) -> Annotation:
         if status not in (STATUS_OPEN, STATUS_RESOLVED):
             raise ValueError(status)
-        ann = self._require(doc_key, ann_id)
-        ann.status = status
-        ann.updated_at = now_iso()
-        self._replace(ann)
-        return ann
+        return self._update(doc_key, ann_id, lambda note: note.update(status=status))
 
     def rebind(self, doc_key: str, ann_id: str, new_anchor: dict) -> Annotation:
         """改綁到新位置；保留同一 UUID、留言、處理狀態與最初摘錄。"""
-        ann = self._require(doc_key, ann_id)
         ts = now_iso()
-        ann.rebind_history.append({"anchor": ann.anchor, "bound_at": ann.bound_at, "replaced_at": ts})
-        ann.anchor = copy.deepcopy(new_anchor)
-        ann.bound_at = ts
-        ann.updated_at = ts
-        self._replace(ann)
-        return ann
+
+        def change(note):
+            note.setdefault("rebind_history", []).append(
+                {"anchor": note["anchor"], "bound_at": note["bound_at"], "replaced_at": ts})
+            note.update(anchor=copy.deepcopy(new_anchor), bound_at=ts)
+        return self._update(doc_key, ann_id, change)
 
     def delete(self, doc_key: str, ann_id: str) -> None:
         try:
@@ -518,8 +552,8 @@ class AnnotationStore:
                 try:
                     with open(b["path"], "r", encoding="utf-8") as fh:
                         data = self._validate(json.load(fh))
-                    b["notes"] = sum(len(e.get("annotations", [])) for e in data["documents"].values())
-                except (OSError, ValueError, TypeError):
+                    b["notes"] = sum(len(e["annotations"]) for e in data["documents"].values())
+                except READ_ERRORS:
                     b["notes"] = None
         return out
 
@@ -529,7 +563,7 @@ class AnnotationStore:
         try:
             with open(backup_path, "r", encoding="utf-8") as fh:
                 data = self._validate(json.load(fh))
-        except (OSError, ValueError, TypeError) as exc:
+        except READ_ERRORS as exc:
             raise StoreError(f"這份備份無法讀取，未做任何變更。\n原因：{exc}")
         if os.path.exists(self.path):
             os.makedirs(self.backup_dir, exist_ok=True)

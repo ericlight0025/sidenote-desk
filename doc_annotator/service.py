@@ -109,10 +109,11 @@ class AnnotationService:
         self.store.add(ann)
         return ann
 
-    def edit_comment(self, ann_id: str, comment: str, tags: list | None = None) -> Annotation:
+    def edit_comment(self, ann_id: str, comment: str, tags: list | None = None,
+                     seen: Annotation | None = None) -> Annotation:
         if not comment.strip():
             raise SelectionError("留言不可空白。")
-        return self.store.update_comment(self.doc_key, ann_id, comment, tags)
+        return self.store.update_comment(self.doc_key, ann_id, comment, tags, seen)
 
     # ------------------------------------------------------------ 全部註記（跨文件）
     def all_entries(self, tags=None, mode="all", include_resolved=True) -> list[tuple[Annotation, bool]]:

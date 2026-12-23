@@ -6,7 +6,7 @@
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
 ![離線](https://img.shields.io/badge/%E7%B6%B2%E8%B7%AF-%E5%AE%8C%E5%85%A8%E9%9B%A2%E7%B7%9A-lightgrey)
 ![OOXML](https://img.shields.io/badge/Office-docx%20%7C%20xlsx%EF%BC%88zipfile%20%2B%20XML%EF%BC%89-217346)
-![unittest](https://img.shields.io/badge/%E6%B8%AC%E8%A9%A6-unittest%20126%20%E5%80%8B-brightgreen)
+![unittest](https://img.shields.io/badge/%E6%B8%AC%E8%A9%A6-unittest%20139%20%E5%80%8B-brightgreen)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
 **技術標籤：** `Python 3.11+` `Tkinter` `標準函式庫（無 pip 依賴）` `zipfile` `xml.etree（iterparse）` `JSON 原子寫入` `difflib` `unittest` `Windows 10/11` `離線` `Notepad++ 串接` `MIT`
@@ -177,8 +177,8 @@ python run.py --data-dir D:\公司允許的資料夾\旁註
 - 預設：`%LOCALAPPDATA%\DocSideNotes\annotations.json`
 - 指定位置：啟動參數 `--data-dir 路徑`，或設定環境變數 `DOC_SIDENOTES_DATA_DIR`。請勿放進原始碼 repo。
 - 寫入方式：先寫同目錄暫存檔，再以 `os.replace` 替換，避免寫到一半損毀。
-- 註記檔讀取失敗（例如 JSON 壞掉）時，畫面上方會出現紅色警示，並**停止所有寫入**，絕不以空資料覆蓋。請先備份、修復該檔案後再重新啟動。
-- 同時開著多個本工具視窗時，每次寫入前會先取得鎖檔（`annotations.lock`）並重讀最新的註記檔，不會互相覆蓋。程式當掉留下的鎖檔超過 30 秒會自動清除。
+- 註記檔讀取失敗（例如 JSON 壞掉，或手動改過而結構不對）時，程式仍會開啟，畫面上方出現紅色警示，並**停止所有寫入**，絕不以空資料覆蓋。請先備份、修復該檔案後再重新啟動。
+- 同時開著多個本工具視窗時，每次寫入前會先取得鎖檔（`annotations.lock`）並重讀最新的註記檔，只改這次動到的欄位：一邊改留言、另一邊標成已解決或重新綁定，兩邊都會保留。兩邊都改同一則的留言（或標籤）時，後存的會被擋下並提示，打的字留在浮窗，不會蓋掉先存的。程式當掉留下的鎖檔超過 30 秒會自動清除。
 - 同一資料夾還有 `backups\`（自動備份）、`settings.json`（深色模式與備份份數）、`instance.json`（執行中視窗的心跳）與 `inbox\`（外部開檔請求的信箱）。這是「已開著就在同一個視窗切換」的機制，只用本機檔案，不使用網路或通訊埠。若想強制另開新視窗，啟動時加 `--new-window`。
 - 文件以「正規化後的本機完整路徑」識別；SHA-256 只用來判斷版本。改名或搬移後不會自動接回，請用「檔案搬家後重新連結」一次搬過去。
 
@@ -240,6 +240,8 @@ python -m unittest discover -s tests -t . -v
 
 `tests/test_gui.py` 需要圖形環境；在 Windows 桌面直接執行即可，沒有顯示器時會自動略過。
 
+推送到 main 和每個 PR，GitHub Actions 會在 Ubuntu 與 Windows 各跑一次全部測試（`.github/workflows/ci.yml`）。
+
 ## Windows 手動驗收步驟
 
 先執行 `python -m samples.make_samples` 重新產生假文件（或直接用 `samples\files`）。建議先在 PowerShell 記下雜湊：`Get-FileHash samples\files\* -Algorithm SHA256`。
@@ -255,7 +257,7 @@ python -m unittest discover -s tests -t . -v
 9. **錯誤文件**：把任一 `.docx` 另存為 `.doc`（或設開啟密碼）後開啟，應顯示清楚的錯誤，右側既有註記仍在。
 10. **重新載入前的未存內容**：開浮窗打字但不存，按「重新載入」，應詢問儲存／放棄／取消。
 11. **Notepad++ 串接**：依上方設定好 Ctrl+Alt+M。在 Notepad++ 開啟 `本月訂單.sql`，反白 `o.status = 'PAID'` 後按 Ctrl+Alt+M，本工具應開啟同一份檔案、選好同一段文字並跳出浮窗，游標在留言欄。存好後，在 Notepad++ 換一段再按一次，應在**同一個**本工具視窗出現新浮窗，而不是開第二個視窗。在 Notepad++ 打幾個字但不存檔，反白新打的字再按快捷鍵，應提示找不到並請你先存檔。
-12. **多視窗不互相覆蓋**：用 `python run.py --new-window` 開兩個視窗，在兩邊各新增一則註記，關掉後重開，兩則都在。
+12. **多視窗不互相覆蓋**：用 `python run.py --new-window` 開兩個視窗，在兩邊各新增一則註記，關掉後重開，兩則都在。再讓兩邊同時編輯同一則：先存的留下，後存的應提示「另一個視窗剛改過這則註記」且打的字還在；按取消後重新編輯，看到的是先存的內容。
 13. **標籤**：新增註記時加上「待確認」與一個新標籤（例如「財務」），在另一份檔案也加「財務」。按「全部註記」，選「財務」應列出兩則；再選「待確認」並用「同時符合」只剩一則，改「符合任一」又變兩則。雙擊一列應跳到該文件的位置；按「開啟資料夾」應打開檔案所在資料夾並選好檔案。點卡片上的標籤，應直接打開篩選好的清單。
 14. **目前行號**：在 `OrderCalculator.java` 第 5 行建一則註記，卡片應顯示「目前第 5 行」。用記事本在檔案最上方插入 3 行並存檔，按「重新載入」，卡片應顯示「目前第 8 行（原第 5 行）」，左側行號欄第 8 行即為高亮處；「全部註記」的「目前位置」欄也一樣。按「複製位置」後貼到記事本，應為 `完整路徑:8`。
 15. **深色模式**：按右上角 ☾（或 Ctrl+Shift+D），整個畫面變深色、目前文件與選中的註記不變。關掉再開仍是深色。
