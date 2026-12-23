@@ -6,6 +6,7 @@ import os
 import unittest
 from unittest import mock
 
+from doc_annotator.store import AnnotationStore
 from tests.helpers import TempDirCase, sha256_file, write_bytes
 from samples.fakedocs import build_xlsx, build_docx, XLSX_SHEETS, DOCX_BODY, TXT_SOURCE
 
@@ -120,6 +121,32 @@ class GuiTests(TempDirCase):
         self.pump()
         self.assertIsNone(self.app.popup)
         self.assertEqual([v.annotation.comment for v in self.app.service.views()], ["先存起來"])
+
+    def test_edit_conflict_keeps_typed_text_then_shows_latest(self):
+        self.open_txt()
+        self.select_text("決議二")
+        popup = self.app.add_note()
+        popup.comment.insert("1.0", "原本的留言")
+        popup.save()
+        ann = self.app.service.views()[0].annotation
+        popup = self.app.edit_note(ann.id)
+        other = AnnotationStore(self.data); other.load()      # 另一個視窗
+        other.update_comment(ann.doc_key, ann.id, "另一個視窗改的")
+        self.app.service.store.reload()                       # 浮窗開著時，這邊的清單重讀了磁碟
+        popup.comment.delete("1.0", "end")
+        popup.comment.insert("1.0", "這邊打了很久的字")
+        with mock.patch.object(self.gui.messagebox, "showerror") as err:
+            self.assertFalse(popup.save())
+        self.assertIn("另一個視窗", err.call_args[0][1])
+        self.assertIs(self.app.popup, popup)
+        self.assertEqual(popup.text_value, "這邊打了很久的字")
+        popup.cancel(ask=False)
+        self.pump()
+        popup = self.app.edit_note(ann.id)
+        self.assertEqual(popup.text_value, "另一個視窗改的")
+        popup.comment.insert("end", "，補充")
+        self.assertTrue(popup.save())
+        self.assertEqual(self.app.service.views()[0].annotation.comment, "另一個視窗改的，補充")
 
     def test_popup_clamped_back_on_screen(self):
         self.open_txt()
@@ -342,3 +369,32 @@ class GuiTests(TempDirCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAVE_TK, "需要 tkinter 與圖形顯示環境")
+class StartupTests(TempDirCase):
+    def test_starts_with_warning_when_store_has_wrong_structure(self):
+        from doc_annotator import gui
+        os.makedirs(self.data)
+        write_bytes(os.path.join(self.data, "annotations.json"), b'{"version":1,"documents":{"k":null}}')
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        app = gui.build_app(self.data, root=root)
+        root.update()
+        self.assertTrue(app.store_banner.winfo_ismapped())
+        self.assertIn("讀取失敗", app.store_banner.cget("text"))
+
+
+class RevealInExplorerTests(TempDirCase):
+    def test_explorer_is_started_by_full_path(self):
+        """只寫 explorer 的話，Windows 會先執行目前資料夾裡的同名程式。"""
+        import ntpath
+        from doc_annotator import gui
+        p = self.path("a.txt"); write_bytes(p, b"x")
+        for target in (p, self.path("不存在.txt")):       # 選取檔案、只開資料夾
+            with mock.patch.object(gui, "IS_WINDOWS", True), mock.patch("subprocess.Popen") as popen, \
+                    mock.patch.dict(os.environ, {"SystemRoot": r"C:\Windows"}):
+                self.assertTrue(gui.reveal_in_explorer(target))
+            program = popen.call_args[0][0][0]
+            self.assertTrue(ntpath.isabs(program), program)
+            self.assertEqual(ntpath.basename(program).lower(), "explorer.exe")

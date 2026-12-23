@@ -811,12 +811,14 @@ def reveal_in_explorer(path: str) -> bool:
     """開啟檔案所在資料夾（Windows 會選取該檔案）；檔案不在時開啟資料夾。回傳是否成功開啟。"""
     import subprocess
     folder = os.path.dirname(path)
+    # 要寫完整路徑：只寫 explorer 的話，Windows 會先執行目前資料夾裡的同名程式
+    explorer = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe")
     try:
         if IS_WINDOWS:
             if os.path.exists(path):
-                subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+                subprocess.Popen([explorer, "/select,", os.path.normpath(path)])
             elif os.path.isdir(folder):
-                subprocess.Popen(["explorer", os.path.normpath(folder)])
+                subprocess.Popen([explorer, os.path.normpath(folder)])
             else:
                 return False
             return True
@@ -1492,7 +1494,7 @@ class App:
 
         def on_save(comment, tags):
             try:
-                self.service.edit_comment(ann_id, comment, tags)
+                self.service.edit_comment(ann_id, comment, tags, seen=ann)
             except (StoreError, SelectionError) as exc:
                 messagebox.showerror("儲存失敗", str(exc), parent=self.popup)
                 return False
